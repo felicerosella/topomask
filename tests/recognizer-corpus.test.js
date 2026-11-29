@@ -9,6 +9,8 @@
 // GAPS lists the cases topomask does not detect yet: they run as `todo` and do not fail
 // the suite. A recognizer change removes its ids from GAPS in the same commit; the last
 // test fails if an id is listed but already detected.
+//
+// Each run draws a new seed and reports it on failure; CORPUS_SEED=<n> replays a run.
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -17,18 +19,6 @@ const { loadCore } = require("./load-core");
 const { anonymize, newMap } = loadCore();
 
 const GAPS = new Set([
-  "curl-auth-user",
-  "kubernetes-secret-yaml",
-  "nuget-config-password",
-  "sonar-api-token",
-  "azure-storage-account-key",
-  "azure-sas-signature",
-  "aws-presigned-signature",
-  "mysql-password-flag",
-  "sshpass",
-  "ldapsearch-bind-password",
-  "smbclient-user-password",
-  "htpasswd-apr1",
   "credit_card",
   "phone-us",
   "it_identity_card",
@@ -40,7 +30,8 @@ const GAPS = new Set([
   "pl_pesel",
 ]);
 
-let state = 0x2f6b9a1d;
+const SEED = process.env.CORPUS_SEED ? Number(process.env.CORPUS_SEED) >>> 0 : (Math.random() * 2 ** 32) >>> 0;
+let state = SEED;
 function rand() {
   state = (state + 0x6d2b79f5) | 0;
   let t = Math.imul(state ^ (state >>> 15), 1 | state);
@@ -291,6 +282,15 @@ function negatives() {
     { id: "rpm-nevra", text: "Installed: openssl-libs-3.2.2-6.el9_5.x86_64", keep: "openssl-libs-3.2.2-6.el9_5.x86_64" },
     { id: "iso-timestamp", text: "job finished at 2026-11-13T10:02:11.123Z", keep: "2026-11-13T10:02:11.123Z" },
     { id: "hresult", text: "error 0x80070005 (access denied)", keep: "0x80070005" },
+    { id: "container-uid-gid", text: "podman run -u 1000:1000 registry.example.net/app", keep: "-u 1000:1000" },
+    { id: "ssh-port", text: "sshpass -f ~/.pw ssh -p 2222 admin@192.0.2.10", keep: "-p 2222" },
+    { id: "mysql-port", text: "mysql -u root -P 3306 -h 192.0.2.10", keep: "-P 3306" },
+    { id: "shell-variable", text: 'mysqldump -u root -p"$DB_PASSWORD" inventory', keep: '-p"$DB_PASSWORD"' },
+    {
+      id: "configmap-data",
+      text: "apiVersion: v1\nkind: ConfigMap\ndata:\n  LOG_LEVEL: debug\n",
+      keep: "LOG_LEVEL: debug",
+    },
   ].map((n) => ({ ...n, keep: n.keep || n.text.split(" ").find((w) => /^[0-9a-f]{40,}$/.test(w)) || n.text }));
 }
 
@@ -309,14 +309,14 @@ function leaked(c) {
 
 for (const c of POSITIVES) {
   test(`detects ${c.source}:${c.id}`, { todo: GAPS.has(c.id) }, () => {
-    assert.ok(!leaked(c), `"${c.secret}" leaked in: ${mask(c.text)}`);
+    assert.ok(!leaked(c), `"${c.secret}" leaked in: ${mask(c.text)} (CORPUS_SEED=${SEED})`);
   });
 }
 
 for (const n of NEGATIVES) {
   test(`leaves ${n.id} untouched`, () => {
     const out = mask(n.text);
-    assert.ok(out.includes(n.keep), `"${n.keep}" altered in: ${out}`);
+    assert.ok(out.includes(n.keep), `"${n.keep}" altered in: ${out} (CORPUS_SEED=${SEED})`);
   });
 }
 
@@ -325,6 +325,6 @@ test("GAPS lists only known, still undetected cases", () => {
   assert.equal(ids.size, POSITIVES.length, "duplicate case ids");
   for (const id of GAPS) {
     assert.ok(ids.has(id), `unknown id in GAPS: ${id}`);
-    assert.ok(leaked(POSITIVES.find((c) => c.id === id)), `${id} is detected now: remove it from GAPS`);
+    assert.ok(leaked(POSITIVES.find((c) => c.id === id)), `${id} is detected now: remove it from GAPS (CORPUS_SEED=${SEED})`);
   }
 });

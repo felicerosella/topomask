@@ -400,3 +400,10 @@ test("a term named __proto__ does not pollute prototypes", () => {
   assert.equal({}.polluted, undefined);
   assert.match(res.text, /TERM_1/);
 });
+
+test("--user=name:password keeps the user mapping apart from the secret", () => {
+  const res = run("curl --user=svc-backup:Pw1x9q2z https://backup.example.net/api");
+  assert.ok(!res.text.includes("Pw1x9q2z"));
+  assert.match(res.text, /--user=user\d+:<SECRET> /);
+  assert.ok(!JSON.stringify(res.map).includes("SECRET"));
+});
