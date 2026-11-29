@@ -6,6 +6,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 
 ## [Unreleased]
 
+### Added
+
+- Detection of 40 more token formats from the gitleaks default rules: GitLab (deploy, runner, trigger, CI job, feed and other tokens), Slack app tokens and webhook URLs, Microsoft Teams webhooks, age secret keys, Azure AD client secrets, HashiCorp Vault and Terraform, DigitalOcean, Databricks, Doppler, Dynatrace, Grafana, Hugging Face, npm, PyPI, Pulumi, SendGrid, Sentry, Shopify, Linear, Postman, Heroku, Artifactory, 1Password service accounts, Cloudflare Origin CA, OpenShift, Perplexity, Twilio, Telegram bots, New Relic, Mailgun, and Okta `SSWS` headers.
+
 ## [0.2.1] - 2026-11-13
 
 0.2.1 replaces 0.2.0, which is yanked: its installer was a CI test build without a provenance attestation, built with an unpinned Inno Setup, and it bundles Pillow 12.3.0. The code is the same, so 0.2.0 users are not at risk beyond the Pillow advisories, but they should upgrade. 0.2.1 contains all the 0.2.0 changes listed below plus these fixes.
