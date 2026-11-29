@@ -507,6 +507,44 @@ function stepBanner(ctx, text) {
 
 /* ---------- 1. secrets ---------- */
 
+// Command-line options that take a password as their argument. Each pattern ends with the
+// value, quoted or bare; the prefix is kept.
+const CLI_VALUE = `("[^"\\n]*"|'[^'\\n]*'|[^\\s'"]+)`;
+const RE_CLI_PASSWORD = [
+  new RegExp(`(\\b(?:mysql|mysqldump|mysqladmin|mysqlimport|mysqlcheck|mariadb|mariadb-dump)\\b[^\\n|;&]*?\\s-p)${CLI_VALUE}`, "g"),
+  // Only sshpass's own options: a later -p belongs to the wrapped command (ssh -p <port>).
+  new RegExp(`(\\bsshpass(?:[ \\t]+-(?:[ehvV]|[fdP][ \\t]*\\S+))*[ \\t]+-p[ \\t]*)${CLI_VALUE}`, "g"),
+  new RegExp(
+    `(\\bldap(?:search|modify|add|delete|whoami|passwd|compare|modrdn|exop)\\b[^\\n|;&]*?\\s-w[ \\t]+)${CLI_VALUE}`,
+    "g",
+  ),
+];
+// user:password after -u/--user (curl, wget) and user%password after -U (smbclient, rpcclient).
+const RE_CLI_USER_PASSWORD = /(\s(?:-u|--user)(?:[ \t]+|=)(["']?)[^\s:'"]+:)([^\s'"]+)\2/g;
+const RE_CLI_USER_PERCENT = /(\s(?:-U|--user)(?:[ \t]+|=)(["']?)[^\s%'"]+%)([^\s'"]+)\2/g;
+const RE_XML_ADD_SECRET =
+  /(<add\s+key\s*=\s*"[^"]*(?:password|passwd|secret|token|apikey|api-key)[^"]*"\s+value\s*=\s*")([^"]*)(")/gi;
+// data/stringData block of a Kubernetes Secret: the lines indented below the key.
+const RE_K8S_DATA = /^([ \t]*)((?:data|stringData):[ \t]*\r?\n)((?:\1[ \t]+\S[^\n]*(?:\n|$))+)/gm;
+const isShellVar = (s) => /^\$\{?[A-Za-z_]\w*\}?$/.test(s);
+
+function maskCliValue(v, S) {
+  const q = v[0] === '"' || v[0] === "'" ? v[0] : "";
+  const inner = q ? v.slice(1, -1) : v;
+  if (!inner || isPlaceholder(inner) || isShellVar(inner)) return v;
+  return q + S + q;
+}
+
+function maskK8sData(body, S) {
+  return body.replace(/^([ \t]+)(\S[^\n]*?)([ \t]*\r?)$/gm, (line, ind, rest, tail) => {
+    const kv = /^([^\s:#][^:]*:)(?:([ \t]+)(.*))?$/.exec(rest);
+    if (!kv) return ind + S + tail;
+    const v = kv[3] || "";
+    if (!v || v === "|" || v === ">" || /^[|>][-+]?$/.test(v) || isPlaceholder(v)) return line;
+    return ind + kv[1] + kv[2] + S + tail;
+  });
+}
+
 const RE_TOKENS = [
   /\b(?:AKIA|ASIA|AGPA|AIDA|AROA|ANPA|ANVA|AIPA)[0-9A-Z]{16}\b/g,
   /\bgh[pousr]_[A-Za-z0-9]{36,255}\b/g,
@@ -551,12 +589,14 @@ const RE_TOKENS = [
   /\b(?:bot)?\d{5,16}:A[A-Za-z0-9_-]{34}(?![\w-])/g,
   /\bNRAK-[A-Z0-9]{27}\b/gi,
   /\bkey-[a-f0-9]{32}\b/g,
+  /\bsq[upa]_[a-z0-9]{40}\b/g,
   /\beyJ[A-Za-z0-9_-]{5,}\.eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*/g,
 ];
 
 const K_SEG =
   "(?:[\\w.-]*?(?:password|passwd|passphrase|secret|token|api[_-]?key|apikey|access[_-]?key|" +
-  "private[_-]?key|client[_-]?secret|credentials?|community)[\\w.-]*|pwd|pass|psk)";
+  "private[_-]?key|client[_-]?secret|credentials?|community|account[_-]?key|shared[_-]?access[_-]?key|signature)" +
+  "[\\w.-]*|pwd|pass|psk|sig)";
 
 const RE_KV = new RegExp(
   `(?<![\\w.-])(${K_SEG})(["']?\\s*[:=]\\s*)(?:"([^"\\n]*)"|'([^'\\n]*)'|([^\\s"'&,;]+))`,
@@ -591,7 +631,7 @@ function stepSecrets(ctx, text) {
   );
   for (const re of RE_TOKENS) secret(re, () => S);
   secret(/\b(Bearer|Basic|Negotiate|Token|SSWS)(\s+)([A-Za-z0-9._~+/=-]{8,})/g, (m, a, sp) => a + sp + S);
-  secret(/\$(?:1|2[abxy]?|5|6|7|8|9|y|gy|sha1|md5|argon2(?:id|i|d))\$[./A-Za-z0-9$=,+-]{8,}/g, () => "<HASH>");
+  secret(/\$(?:1|2[abxy]?|5|6|7|8|9|y|gy|apr1|sha1|md5|argon2(?:id|i|d))\$[./A-Za-z0-9$=,+-]{8,}/g, () => "<HASH>");
   secret(/\bSHA256:[A-Za-z0-9+/]{43}=?/g, () => "<FINGERPRINT>");
   secret(/\bMD5(?::[0-9a-f]{2}){16}\b/gi, () => "<FINGERPRINT>");
   secret(/\b(password|secret|key-string|key)(\s+)([05-9])(\s+)(\S+)/gi, (m, k, s1, lvl, s2, v) =>
@@ -606,6 +646,23 @@ function stepSecrets(ctx, text) {
   );
   secret(/\b(crypto\s+isakmp\s+key\s+(?:[05-9]\s+)?)(\S+)/gi, (m, pre, v) => (isPlaceholder(v) ? m : pre + S));
   secret(RE_XML_SECRET, (m, tag, attrs) => `<${tag}${attrs || ""}>${S}</${tag}>`);
+  secret(RE_XML_ADD_SECRET, (m, pre, v, post) => (!v || isPlaceholder(v) ? m : pre + S + post));
+  for (const re of RE_CLI_PASSWORD) secret(re, (m, pre, v) => pre + maskCliValue(v, S));
+  for (const re of [RE_CLI_USER_PASSWORD, RE_CLI_USER_PERCENT]) {
+    secret(re, (m, pre, q, pw) => {
+      // docker/podman -u 1000:1000 is uid:gid, not a credential.
+      if (/^\d+$/.test(pw) && /[\s=]["']?\d+:$/.test(pre)) return m;
+      return isPlaceholder(pw) || isShellVar(pw) ? m : pre + S + q;
+    });
+  }
+  text = text
+    .split(/(^---[ \t]*$)/m)
+    .map((doc) =>
+      /^kind:[ \t]*Secret[ \t]*$/m.test(doc)
+        ? sub(ctx, "secret", doc, RE_K8S_DATA, (m, ind, head, body) => ind + head + maskK8sData(body, S))
+        : doc,
+    )
+    .join("");
   secret(RE_KV, (m, key, sep, dq, sq, bare) => {
     const value = dq !== undefined ? dq : sq !== undefined ? sq : bare;
     if (!value || isPlaceholder(value)) return m;
@@ -996,6 +1053,11 @@ function stepUser(ctx, text) {
     (m, k, sep, value) => {
       if (/[\\/=]/.test(value) || isPlaceholder(value)) return m;
       if (/^(?:mon|tue|wed|thu|fri|sat|sun)$/i.test(value)) return m;
+      // user:<SECRET> left by the secrets step (curl --user=name:password).
+      const colon = value.indexOf(":");
+      if (colon > 0 && isPlaceholder(value.slice(colon + 1))) {
+        return k + sep + userTok(ctx, value.slice(0, colon)) + value.slice(colon);
+      }
       const at = value.indexOf("@");
       if (at > 0) return k + sep + userTok(ctx, value.slice(0, at)) + "@" + hostAny(ctx, value.slice(at + 1));
       return k + sep + userTok(ctx, value);

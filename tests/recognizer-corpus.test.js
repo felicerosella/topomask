@@ -17,18 +17,6 @@ const { loadCore } = require("./load-core");
 const { anonymize, newMap } = loadCore();
 
 const GAPS = new Set([
-  "curl-auth-user",
-  "kubernetes-secret-yaml",
-  "nuget-config-password",
-  "sonar-api-token",
-  "azure-storage-account-key",
-  "azure-sas-signature",
-  "aws-presigned-signature",
-  "mysql-password-flag",
-  "sshpass",
-  "ldapsearch-bind-password",
-  "smbclient-user-password",
-  "htpasswd-apr1",
   "credit_card",
   "phone-us",
   "it_identity_card",
@@ -291,6 +279,15 @@ function negatives() {
     { id: "rpm-nevra", text: "Installed: openssl-libs-3.2.2-6.el9_5.x86_64", keep: "openssl-libs-3.2.2-6.el9_5.x86_64" },
     { id: "iso-timestamp", text: "job finished at 2026-11-13T10:02:11.123Z", keep: "2026-11-13T10:02:11.123Z" },
     { id: "hresult", text: "error 0x80070005 (access denied)", keep: "0x80070005" },
+    { id: "container-uid-gid", text: "podman run -u 1000:1000 registry.example.net/app", keep: "-u 1000:1000" },
+    { id: "ssh-port", text: "sshpass -f ~/.pw ssh -p 2222 admin@192.0.2.10", keep: "-p 2222" },
+    { id: "mysql-port", text: "mysql -u root -P 3306 -h 192.0.2.10", keep: "-P 3306" },
+    { id: "shell-variable", text: 'mysqldump -u root -p"$DB_PASSWORD" inventory', keep: '-p"$DB_PASSWORD"' },
+    {
+      id: "configmap-data",
+      text: "apiVersion: v1\nkind: ConfigMap\ndata:\n  LOG_LEVEL: debug\n",
+      keep: "LOG_LEVEL: debug",
+    },
   ].map((n) => ({ ...n, keep: n.keep || n.text.split(" ").find((w) => /^[0-9a-f]{40,}$/.test(w)) || n.text }));
 }
 
