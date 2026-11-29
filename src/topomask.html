@@ -515,7 +515,42 @@ const RE_TOKENS = [
   /\bAIza[0-9A-Za-z_-]{35}\b/g,
   /\b(?:sk|rk|pk)_(?:live|test)_[0-9A-Za-z]{16,}\b/g,
   /\bsk-(?:ant-|proj-)?[A-Za-z0-9_-]{20,}/g,
-  /\bglpat-[0-9A-Za-z_-]{20,}/g,
+  /\bgl(?:pat|dt|rt|ptt|soat|ffct|ft|imt|agent|oas)-[0-9A-Za-z_-]{20,}/g,
+  /\bglcbt-[0-9A-Za-z]{1,5}_[0-9A-Za-z_-]{20,}/g,
+  /\bGR1348941[0-9A-Za-z_-]{20,}/g,
+  /\bxapp-\d-[A-Z0-9]+-\d+-[A-Za-z0-9]+/g,
+  /(?<=hooks\.slack\.com\/(?:services|workflows|triggers)\/)[A-Za-z0-9+/_-]{43,}/g,
+  /(?<=\/IncomingWebhook\/)[0-9a-f]{32}\b/g,
+  /\bAGE-SECRET-KEY-1[QPZRY9X8GF2TVDW0S3JN54KHCE6MUA7L]{58}\b/g,
+  /(?<![\w~.-])[A-Za-z0-9_~.]{3}\dQ~[A-Za-z0-9_~.-]{31,34}(?![\w~.-])/g,
+  /\b[a-z0-9]{14}\.atlasv1\.[A-Za-z0-9_=-]{60,70}/g,
+  /\bhv[sb]\.[A-Za-z0-9_-]{90,300}/g,
+  /\bdo[opr]_v1_[a-f0-9]{64}\b/g,
+  /\bdapi[a-f0-9]{32}(?:-\d)?\b/g,
+  /\bdp\.(?:pt|st|sa|ct|scim|audit)\.[A-Za-z0-9]{40,44}\b/g,
+  /\bdt0c01\.[A-Z0-9]{24}\.[A-Z0-9]{64}\b/g,
+  /\bglsa_[A-Za-z0-9]{32}_[A-Fa-f0-9]{8}\b/g,
+  /\bglc_[A-Za-z0-9+/]{32,400}={0,2}/g,
+  /\beyJrIjoi[A-Za-z0-9]{70,400}={0,2}/g,
+  /\bhf_[A-Za-z]{34}\b/g,
+  /\bnpm_[A-Za-z0-9]{36}\b/g,
+  /\bpypi-AgEIcHlwaS5vcmc[A-Za-z0-9_-]{50,}/g,
+  /\bpul-[a-f0-9]{40}\b/g,
+  /\bSG\.[A-Za-z0-9_-]{22}\.[A-Za-z0-9_-]{43}\b/g,
+  /\bsntry[us]_[A-Za-z0-9+/=_-]{64,}/g,
+  /\bshp(?:at|ca|pa|ss)_[a-fA-F0-9]{32}\b/g,
+  /\blin_api_[A-Za-z0-9]{40}\b/g,
+  /\bPMAK-[a-f0-9]{24}-[a-f0-9]{34}\b/g,
+  /\bHRKU-AA[0-9A-Za-z_-]{58}/g,
+  /\bAKCp[A-Za-z0-9]{69}\b/g,
+  /\bops_eyJ[A-Za-z0-9+/]{250,}={0,3}/g,
+  /\bv1\.0-[a-f0-9]{24}-[a-f0-9]{146}\b/g,
+  /\bsha256~[A-Za-z0-9_-]{43}/g,
+  /\bpplx-[A-Za-z0-9]{48}\b/g,
+  /\bSK[0-9a-f]{32}\b/g,
+  /\b(?:bot)?\d{5,16}:A[A-Za-z0-9_-]{34}(?![\w-])/g,
+  /\bNRAK-[A-Z0-9]{27}\b/gi,
+  /\bkey-[a-f0-9]{32}\b/g,
   /\beyJ[A-Za-z0-9_-]{5,}\.eyJ[A-Za-z0-9_-]{5,}\.[A-Za-z0-9_-]*/g,
 ];
 
@@ -555,7 +590,7 @@ function stepSecrets(ctx, text) {
     isPlaceholder(pw) ? m : `${pre}:${S}@`,
   );
   for (const re of RE_TOKENS) secret(re, () => S);
-  secret(/\b(Bearer|Basic|Negotiate|Token)(\s+)([A-Za-z0-9._~+/=-]{8,})/g, (m, a, sp) => a + sp + S);
+  secret(/\b(Bearer|Basic|Negotiate|Token|SSWS)(\s+)([A-Za-z0-9._~+/=-]{8,})/g, (m, a, sp) => a + sp + S);
   secret(/\$(?:1|2[abxy]?|5|6|7|8|9|y|gy|sha1|md5|argon2(?:id|i|d))\$[./A-Za-z0-9$=,+-]{8,}/g, () => "<HASH>");
   secret(/\bSHA256:[A-Za-z0-9+/]{43}=?/g, () => "<FINGERPRINT>");
   secret(/\bMD5(?::[0-9a-f]{2}){16}\b/gi, () => "<FINGERPRINT>");
