@@ -9,6 +9,8 @@
 // GAPS lists the cases topomask does not detect yet: they run as `todo` and do not fail
 // the suite. A recognizer change removes its ids from GAPS in the same commit; the last
 // test fails if an id is listed but already detected.
+//
+// Each run draws a new seed and reports it on failure; CORPUS_SEED=<n> replays a run.
 
 const test = require("node:test");
 const assert = require("node:assert/strict");
@@ -28,7 +30,8 @@ const GAPS = new Set([
   "pl_pesel",
 ]);
 
-let state = 0x2f6b9a1d;
+const SEED = process.env.CORPUS_SEED ? Number(process.env.CORPUS_SEED) >>> 0 : (Math.random() * 2 ** 32) >>> 0;
+let state = SEED;
 function rand() {
   state = (state + 0x6d2b79f5) | 0;
   let t = Math.imul(state ^ (state >>> 15), 1 | state);
@@ -306,14 +309,14 @@ function leaked(c) {
 
 for (const c of POSITIVES) {
   test(`detects ${c.source}:${c.id}`, { todo: GAPS.has(c.id) }, () => {
-    assert.ok(!leaked(c), `"${c.secret}" leaked in: ${mask(c.text)}`);
+    assert.ok(!leaked(c), `"${c.secret}" leaked in: ${mask(c.text)} (CORPUS_SEED=${SEED})`);
   });
 }
 
 for (const n of NEGATIVES) {
   test(`leaves ${n.id} untouched`, () => {
     const out = mask(n.text);
-    assert.ok(out.includes(n.keep), `"${n.keep}" altered in: ${out}`);
+    assert.ok(out.includes(n.keep), `"${n.keep}" altered in: ${out} (CORPUS_SEED=${SEED})`);
   });
 }
 
@@ -322,6 +325,6 @@ test("GAPS lists only known, still undetected cases", () => {
   assert.equal(ids.size, POSITIVES.length, "duplicate case ids");
   for (const id of GAPS) {
     assert.ok(ids.has(id), `unknown id in GAPS: ${id}`);
-    assert.ok(leaked(POSITIVES.find((c) => c.id === id)), `${id} is detected now: remove it from GAPS`);
+    assert.ok(leaked(POSITIVES.find((c) => c.id === id)), `${id} is detected now: remove it from GAPS (CORPUS_SEED=${SEED})`);
   }
 });

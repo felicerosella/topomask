@@ -13,6 +13,10 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/),
 - Values under `data` and `stringData` of Kubernetes `Secret` manifests; other kinds, such as `ConfigMap`, are not changed.
 - Connection string keys (`AccountKey`, `SharedAccessKey`), SAS `sig` and `X-Amz-Signature` query parameters, `<add key="...Password" value="..."/>` entries in NuGet and .NET config files, SonarQube tokens and Apache `$apr1$` password hashes.
 
+### Fixed
+
+- Google API keys and SendGrid tokens ending with `-` were not detected.
+
 ## [0.2.1] - 2026-11-13
 
 0.2.1 replaces 0.2.0, which is yanked: its installer was a CI test build without a provenance attestation, built with an unpinned Inno Setup, and it bundles Pillow 12.3.0. The code is the same, so 0.2.0 users are not at risk beyond the Pillow advisories, but they should upgrade. 0.2.1 contains all the 0.2.0 changes listed below plus these fixes.
